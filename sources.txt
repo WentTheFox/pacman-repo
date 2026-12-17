@@ -3,3 +3,7 @@
 # `name` is the main package name. The version is the newest vX.Y.Z tag of the upstream repository; see scripts/fetch-packages.sh.
 foxcloud          WentTheFox/FoxCloud       packaging/arch
 dev-stack-tray    WentTheFox/DevStackTray   packaging/arch
+gravatar-sync               WentTheFox/GravatarSyncService        packaging/arch
+spectacle-http-upload       WentTheFox/SpectacleHttpUpload        packaging/arch
+krdp-display-switch         WentTheFox/KrdpDisplaySwitch          packaging/arch
+steam-ntfs-compatdata-fix   WentTheFox/steam-ntfs-compatdata-fix  packaging/arch

@@ -28,7 +28,7 @@ Signing key: "WentTheFox pacman repository", ed25519, fingerprint
 
 The PKGBUILDs live in the upstream repositories, next to the code they package (`packaging/arch/`). This repository only lists them (`sources.txt`) and does the building, signing and hosting:
 
-1. **Every hour** (and on a push that changes the build, and by hand) `scripts/fetch-packages.sh` reads the newest `vX.Y.Z` tag of each upstream repository and fetches the PKGBUILD
+1. **Within minutes of a release** (the upstream release workflow dispatches this one; secret `PACMAN_REPO_TOKEN` there), **every hour** as a safety net, on a push that changes the build, and by hand, `scripts/fetch-packages.sh` reads the newest `vX.Y.Z` tag of each upstream repository and fetches the PKGBUILD
    directory from its default branch. If the PKGBUILD's `pkgver` is not that tag, the fetched copy gets `pkgver` = the tag and `pkgrel=1` (with a warning in the log).
    If the published repository already has every `name-version-release`, the run stops there.
 2. Otherwise CI builds the missing packages in an `archlinux` container, **without the signing key** (`scripts/build-packages.sh`, as an unprivileged user in a clean
@@ -45,6 +45,10 @@ Each run starts from the tree inside the previous `latest` image, so older versi
 |---|---|---|
 | `foxcloud` | [WentTheFox/FoxCloud](https://github.com/WentTheFox/FoxCloud) | `packaging/arch/PKGBUILD` (builds from source; also the AUR package) |
 | `dev-stack-tray` | [WentTheFox/DevStackTray](https://github.com/WentTheFox/DevStackTray) | `packaging/arch/PKGBUILD` (`arch=any`) |
+| `gravatar-sync` | [WentTheFox/GravatarSyncService](https://github.com/WentTheFox/GravatarSyncService) | `packaging/arch/PKGBUILD` (`arch=any`; systemd timer) |
+| `spectacle-http-upload` | [WentTheFox/SpectacleHttpUpload](https://github.com/WentTheFox/SpectacleHttpUpload) | `packaging/arch/PKGBUILD` (`arch=any`) |
+| `krdp-display-switch` | [WentTheFox/KrdpDisplaySwitch](https://github.com/WentTheFox/KrdpDisplaySwitch) | `packaging/arch/PKGBUILD` (`arch=any`; systemd user units) |
+| `steam-ntfs-compatdata-fix` | [WentTheFox/steam-ntfs-compatdata-fix](https://github.com/WentTheFox/steam-ntfs-compatdata-fix) | `packaging/arch/PKGBUILD` (`arch=any`) |
 
 ## Adding a package
 
