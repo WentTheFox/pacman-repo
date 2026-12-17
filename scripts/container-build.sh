@@ -27,7 +27,7 @@ chown -R signer: /out
 chmod -R a+rX "$stage"
 runuser -u signer -- env HOME=/home/signer PATH=/usr/local/bin:/usr/bin LANG=C.UTF-8 \
     GPG_PRIVATE_KEY="$GPG_PRIVATE_KEY" GPG_PASSPHRASE="$GPG_PASSPHRASE" KEEP_VERSIONS="${KEEP_VERSIONS:-3}" \
-    REPO_DIR=/out STAGE_DIR="$stage" bash /src/scripts/publish-repo.sh
+    REPO_DIR=/out STAGE_DIR="$stage" REMOVED_FILE=/src/removed.txt bash /src/scripts/publish-repo.sh
 
 chmod -R a+rX /out
 chown -R --reference=/src /out

@@ -44,6 +44,15 @@ for a in "${arches[@]}"; do
     done
 
     cd "$d"
+    # packages listed in removed.txt (REMOVED_FILE) are dropped with their signatures
+    if [ -n "${REMOVED_FILE:-}" ] && [ -f "$REMOVED_FILE" ]; then
+        while read -r name _; do
+            case "$name" in ""|"#"*) continue ;; esac
+            for f in "$name"-[0-9]*.pkg.tar.*; do
+                [ -e "$f" ] && [ "${f%-*-*-*}" = "$name" ] && { echo "removing $a/$f"; rm -f "$f"; }
+            done
+        done < "$REMOVED_FILE"
+    fi
     # keep the newest $keep files of each package (version order), drop the rest with their signatures
     declare -A seen=()
     for f in *.pkg.tar.zst; do [ -e "$f" ] && seen[${f%-*-*-*}]=1; done

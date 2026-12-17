@@ -1,0 +1,3 @@
+# Packages that were published once and are not built any more: their files are deleted from the repository on the next run.
+# One name per line.
+foxcloud-plasmoid   # merged back into foxcloud
