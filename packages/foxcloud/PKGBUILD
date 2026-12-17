@@ -5,7 +5,7 @@
 pkgbase=foxcloud
 pkgname=(foxcloud foxcloud-plasmoid)
 pkgver=1.0.1
-pkgrel=1
+pkgrel=2
 arch=(x86_64 aarch64)
 url="https://github.com/WentTheFox/FoxCloud"
 license=(MIT)
@@ -20,8 +20,11 @@ _dir() { echo "foxcloud-v$pkgver-linux-$([ "$CARCH" = aarch64 ] && echo arm64 ||
 
 package_foxcloud() {
     pkgdesc="Encrypted cloud sync and mount daemon with a CLI and a tray icon (upstream release binaries)"
+    depends=(rclone openssh)
     optdepends=('fuse3: mount jobs'
                 'networkmanager: lets the daemon wait for the network before the first pass'
+                'kwallet: keyring that holds the encryption key (KDE)'
+                'gnome-keyring: keyring that holds the encryption key (GNOME and others)'
                 'foxcloud-plasmoid: Plasma 6 system tray widget')
     install=foxcloud.install
     cd "$srcdir/$(_dir)"
@@ -49,6 +52,10 @@ package_foxcloud-plasmoid() {
     cp -r tf.went.foxcloud/. "$dest/"
     install -Dm644 icons/*.png -t "$dest/contents/icons"
     install -Dm644 lucide/* -t "$dest/contents/icons/lucide"
+    # the widget calls the CLI by path; the release copy points at ~/.local/bin (install.sh), the package puts it in /usr/bin
+    sed -i -e 's|$HOME/.local/bin/foxcloud|/usr/bin/foxcloud|' -e 's|~/.local/bin/foxcloud|/usr/bin/foxcloud|' "$dest/contents/ui/main.qml"
+    grep -q /usr/bin/foxcloud "$dest/contents/ui/main.qml" || { echo "widget path patch did not apply" >&2; return 1; }
+    if grep -q '.local/bin' "$dest/contents/ui/main.qml"; then echo "widget still points at ~/.local/bin" >&2; return 1; fi
     find "$dest" -type d -exec chmod 755 {} +
     find "$dest" -type f -exec chmod 644 {} +
     install -Dm644 "$srcdir/$(_dir)/LICENSE" -t "$pkgdir/usr/share/licenses/foxcloud-plasmoid"
