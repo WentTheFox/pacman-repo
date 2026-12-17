@@ -1,0 +1,10 @@
+post_install() {
+    cat <<'MSG'
+==> Members of the group "devstack" can start/stop the dev services without a password prompt:
+      sudo usermod -aG devstack "$USER"      (log out and in again)
+    The services themselves are optional dependencies; keep them disabled at boot (the tray starts them on demand).
+==> Extra services: ~/.config/dev-stack-tray/services.txt (see /usr/share/doc/dev-stack-tray/services.example.txt), then
+      dev-stack-tray --print-polkit-rule | sudo tee /etc/polkit-1/rules.d/50-dev-stack.rules
+    to extend the passwordless rule to them.
+MSG
+}
