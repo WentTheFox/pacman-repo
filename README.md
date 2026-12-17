@@ -26,35 +26,45 @@ Signing key: "WentTheFox pacman repository", ed25519, fingerprint
 
 ## How it works
 
-Each package is a folder with a `PKGBUILD`. CI builds them in an Arch container, signs the packages and the repository database with the key kept in the
-GitHub secrets `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE`, and publishes the whole tree as an nginx image (`ghcr.io/wentthefox/pacman-repo`).
-The cluster that hosts it only serves files and never sees the key.
+The PKGBUILDs live in the upstream repositories, next to the code they package (`packaging/arch/`). This repository only lists them (`sources.txt`) and does the building, signing and hosting:
+
+1. **Every hour** (and on a push that changes the build, and by hand) `scripts/fetch-packages.sh` reads the newest `vX.Y.Z` tag of each upstream repository and fetches the PKGBUILD
+   directory from its default branch. If the PKGBUILD's `pkgver` is not that tag, the fetched copy gets `pkgver` = the tag and `pkgrel=1` (with a warning in the log).
+   If the published repository already has every `name-version-release`, the run stops there.
+2. Otherwise CI builds the missing packages in an `archlinux` container, **without the signing key** (`scripts/build-packages.sh`, as an unprivileged user in a clean
+   environment; the upstream PKGBUILD is code from another repository).
+3. A second step, as another user, signs the new packages and the databases with the key kept in the GitHub secrets `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE`
+   (`scripts/publish-repo.sh`) and keeps the newest 3 versions of each package.
+4. The whole tree becomes an nginx image (`ghcr.io/wentthefox/pacman-repo:sha-<7 hex>` and `latest`). The cluster that hosts it only serves files and never sees the key.
+
+Each run starts from the tree inside the previous `latest` image, so older versions carry over, and a published package file is never rebuilt or replaced.
 
 ## Packages
 
-| Package | What | Source |
+| Package | Upstream | PKGBUILD |
 |---|---|---|
-| `foxcloud` | FoxCloud CLI, daemon (systemd user service) and tray | repackages the upstream release archives |
-| `foxcloud-plasmoid` | Plasma 6 system tray widget for FoxCloud | same archive, `any` |
+| `foxcloud` | [WentTheFox/FoxCloud](https://github.com/WentTheFox/FoxCloud) | `packaging/arch/PKGBUILD` (builds from source; also the AUR package) |
+| `dev-stack-tray` | [WentTheFox/DevStackTray](https://github.com/WentTheFox/DevStackTray) | `packaging/arch/PKGBUILD` (`arch=any`) |
 
-Next: `dev-stack-tray` (needs a tag and a few packaging changes in its own repository first).
+## Adding a package
 
-## Adding or updating a package
+1. Put a `PKGBUILD` (and any `.install` file) in the upstream repository, in a directory such as `packaging/arch/`. It builds from the tagged source (`source=("$pkgname::git+$url.git#tag=v$pkgver")`).
+   `arch=(x86_64 aarch64)` for a package that compiles, `arch=(any)` for scripts (built once, offered to both architectures). Only public software, with public sources.
+2. A PKGBUILD that compiles must follow the target architecture (`CARCH`): the aarch64 package is built on an x86_64 machine, so a Go PKGBUILD maps `CARCH` to `GOARCH`
+   (see FoxCloud's) and sets `options=('!strip' '!debug')`. A package built for the wrong architecture would still look fine to pacman.
+3. Add a line to `sources.txt` (name, upstream repository, directory) and push. The upstream needs a `vX.Y.Z` tag; with release-please that is the release PR.
 
-1. `packages/<name>/PKGBUILD` (plus an optional `.install`). `arch=(x86_64 aarch64)` for a package with per-architecture sources, `arch=(any)` for scripts: an `any` package is built once and
-   copied into both architecture directories. Only public software goes in, and its sources must be public.
-2. Updating means a new `pkgver` (reset `pkgrel=1`) or a bumped `pkgrel`, plus the new checksums. A published `<name>-<ver>-<rel>-<arch>` file is never rebuilt or overwritten.
-3. Push to `main`. The workflow scans the tree with Trivy, builds in an `archlinux` container, signs every package and the databases, and pushes
-   `ghcr.io/wentthefox/pacman-repo:sha-<7 hex>` (and `latest`). The cluster follows the `sha-` tag by itself. The newest 3 versions of each package are kept.
+A new release upstream needs nothing here. A packaging-only change (a dependency, an installed file) is a `pkgrel` bump in the upstream PKGBUILD and is published by the next hourly run.
 
-The very first publish needs a manual run of the workflow with `first_run` ticked. Afterwards a missing `latest` image is an error, so a registry hiccup can
+The very first publish of an empty repository needs a manual run of the workflow with `first_run` ticked. Afterwards a missing `latest` image is an error, so a registry hiccup can
 never publish a repository that lost its older packages.
 
 ## Building locally
 
-Needs Docker and a signing key (use a throwaway test key, never the real one):
+Needs Docker, a git checkout of this repository and a signing key (use a throwaway test key, never the real one):
 
 ```sh
+scripts/fetch-packages.sh                                   # writes packages/ from the upstream repositories
 mkdir repo
 docker run --rm -e GPG_PRIVATE_KEY -e GPG_PASSPHRASE -v "$PWD:/src:ro" -v "$PWD/repo:/out" archlinux:latest bash /src/scripts/container-build.sh
 docker build -t pacman-repo-test . && docker run --rm -p 8080:8080 pacman-repo-test
@@ -62,6 +72,7 @@ docker build -t pacman-repo-test . && docker run --rm -p 8080:8080 pacman-repo-t
 
 ## Files
 
-- `scripts/build-repo.sh`: the build, sign and database logic (runs as a normal user in the container).
+- `sources.txt`: which upstream repositories are packaged.
+- `scripts/fetch-packages.sh`, `build-packages.sh` (phase 1, no key), `publish-repo.sh` (phase 2, signs), `container-build.sh` (runs both as different users).
 - `Dockerfile`, `nginx.conf`: the image. Contract with the cluster: uid 65532, port 8080, `/healthz`, tree in `/srv/repo`, databases never cached, package files immutable.
 - `keys/wentthefox.asc`: the public signing key (also served as `/wentthefox.gpg`).

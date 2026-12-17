@@ -1,2 +1,4 @@
 # the assembled repository tree (CI seeds it from the previous image and builds into it)
 /repo/
+# the PKGBUILDs fetched from the upstream repositories by scripts/fetch-packages.sh
+/packages/

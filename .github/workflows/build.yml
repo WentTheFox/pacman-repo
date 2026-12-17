@@ -1,13 +1,20 @@
 name: Build and publish
 
-# Builds every package in packages/, signs it, updates the signed repository databases and publishes the whole tree as an nginx image,
-# ghcr.io/wentthefox/pacman-repo, which the cluster (WentTheFox/Rathalos, base/pacman-repo) picks up by its `sha-<7 hex>` tag.
+# Builds the packages listed in sources.txt from the PKGBUILDs in their upstream repositories (scripts/fetch-packages.sh), signs them,
+# updates the signed repository databases and publishes the whole tree as an nginx image, ghcr.io/wentthefox/pacman-repo, which the cluster
+# (WentTheFox/Rathalos, base/pacman-repo) picks up by its `sha-<7 hex>` tag.
+#
+# When it runs: every hour (a new upstream vX.Y.Z tag, or a packaging change that bumps pkgrel, is published without anybody touching this repository),
+# on a push that changes the build, and by hand. The hourly run does nothing unless the published repository lacks a version the upstream
+# repositories now describe.
 # Each run starts from the tree inside the previous `latest` image, so older package versions carry over and published files never change.
 # Runs are serialised: two concurrent runs would both start from the same old tree and one would lose the other's package.
 on:
+  schedule:
+    - cron: '17 * * * *'
   push:
     branches: [main]
-    paths: ['packages/**', 'scripts/**', 'Dockerfile', 'nginx.conf', '.github/workflows/build.yml']
+    paths: ['sources.txt', 'scripts/**', 'Dockerfile', 'nginx.conf', '.github/workflows/build.yml']
   workflow_dispatch:
     inputs:
       first_run:
@@ -25,10 +32,40 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/wentthefox/pacman-repo
+  SITE: https://pacman.went.tf/wentthefox/os
 
 jobs:
+  check:
+    name: Is there anything new?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      new: ${{ steps.check.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fetch the package definitions
+        run: scripts/fetch-packages.sh
+      - id: check
+        run: |
+          # Only the hourly run may stop here. A push or a manual run always publishes.
+          if [ "${{ github.event_name }}" != schedule ]; then echo "new=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          new=false
+          # The same rule as scripts/build-packages.sh: a version counts as published when its package file is on the site
+          # (older versions stay for a while, so a newer one in the database does not matter).
+          for a in x86_64 aarch64; do
+            while read -r name version; do
+              if ! curl -fsI "$SITE/$a/$name-$version-$a.pkg.tar.zst" >/dev/null && ! curl -fsI "$SITE/$a/$name-$version-any.pkg.tar.zst" >/dev/null; then
+                echo "$a: $name-$version is not published"; new=true
+              fi
+            done < packages/versions.txt
+          done
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          [ "$new" = true ] || echo "everything is published already"
+
   trivy:
     name: Trivy FS scan
+    needs: check
+    if: needs.check.outputs.new == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -44,9 +81,10 @@ jobs:
           exit-code: '1'
 
   publish:
-    needs: trivy
+    needs: [check, trivy]
+    if: needs.check.outputs.new == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -55,6 +93,9 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Fetch the package definitions
+        run: scripts/fetch-packages.sh
 
       - name: Seed the tree from the previous image
         env:
@@ -72,6 +113,7 @@ jobs:
             echo "::error::$IMAGE:latest not found; if this is the very first publish, run the workflow by hand with first_run set"
             exit 1
           fi
+          find repo -name '*.pkg.tar.*' -not -name '*.sig' | sort | sha256sum > before.txt
 
       - name: Build and sign the packages
         env:
@@ -82,7 +124,18 @@ jobs:
             -v "$PWD:/src:ro" -v "$PWD/repo:/out" \
             archlinux:latest bash /src/scripts/container-build.sh
 
+      - id: changed
+        name: Did a package file change?
+        run: |
+          find repo -name '*.pkg.tar.*' -not -name '*.sig' | sort | sha256sum > after.txt
+          if cmp -s before.txt after.txt && [ "${{ github.event_name }}" = schedule ]; then
+            echo "no new package file: nothing to publish"; echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - id: meta
+        if: steps.changed.outputs.publish == 'true'
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
@@ -90,7 +143,8 @@ jobs:
             type=sha
             type=raw,value=latest
 
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - if: steps.changed.outputs.publish == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64

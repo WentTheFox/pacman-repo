@@ -1,0 +1,5 @@
+# The packages this repository builds. The PKGBUILDs live in the upstream repositories (nothing is copied into this one):
+#   name            upstream repo             directory of the PKGBUILD   [ref the PKGBUILD is read from; default: the default branch]
+# `name` is the main package name. The version is the newest vX.Y.Z tag of the upstream repository; see scripts/fetch-packages.sh.
+foxcloud          WentTheFox/FoxCloud       packaging/arch
+dev-stack-tray    WentTheFox/DevStackTray   packaging/arch
