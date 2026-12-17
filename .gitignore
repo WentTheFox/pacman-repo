@@ -1,0 +1,2 @@
+# the assembled repository tree (CI seeds it from the previous image and builds into it)
+/repo/
