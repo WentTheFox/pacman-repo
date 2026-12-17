@@ -14,7 +14,7 @@ on:
     - cron: '17 * * * *'
   push:
     branches: [main]
-    paths: ['sources.txt', 'scripts/**', 'Dockerfile', 'nginx.conf', '.github/workflows/build.yml']
+    paths: ['sources.txt', 'removed.txt', 'site/**', 'scripts/**', 'Dockerfile', 'nginx.conf', '.github/workflows/build.yml']
   workflow_dispatch:
     inputs:
       first_run:

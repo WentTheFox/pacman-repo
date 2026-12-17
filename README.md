@@ -79,4 +79,6 @@ docker build -t pacman-repo-test . && docker run --rm -p 8080:8080 pacman-repo-t
 - `sources.txt`: which upstream repositories are packaged.
 - `scripts/fetch-packages.sh`, `build-packages.sh` (phase 1, no key), `publish-repo.sh` (phase 2, signs), `container-build.sh` (runs both as different users).
 - `Dockerfile`, `nginx.conf`: the image. Contract with the cluster: uid 65532, port 8080, `/healthz`, tree in `/srv/repo`, databases never cached, package files immutable.
+- `site/`: files that belong to the site itself, not to the package tree (`GitHub.url` is listed in the root directory, and nginx redirects a browser that opens it to this repository).
+- `removed.txt`: packages to delete from the published repository.
 - `keys/wentthefox.asc`: the public signing key (also served as `/wentthefox.gpg`).

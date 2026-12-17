@@ -6,6 +6,8 @@ FROM nginxinc/nginx-unprivileged:stable-alpine
 
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY repo/ /srv/repo/
+# files that are part of the site itself and not of the package tree (GitHub.url: a link shown in the directory listing)
+COPY site/ /srv/repo/
 
 USER 65532:65532
 EXPOSE 8080
