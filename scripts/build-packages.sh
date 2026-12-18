@@ -18,6 +18,10 @@ arches=(x86_64 aarch64)
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+# published = listed (the file itself is usually not in the tree)
+published() { # <arch> <file name>
+    [ -e "$repo_dir/$repo/os/$1/$2" ] || grep -qF "  $repo/os/$1/$2" "$repo_dir/packages.sha256" 2>/dev/null
+}
 for a in "${arches[@]}"; do
     mkdir -p "$stage/$a"
     sed "s/^CARCH=.*/CARCH=\"$a\"/" /etc/makepkg.conf > "$work/makepkg-$a.conf"
@@ -42,7 +46,7 @@ for pkgdir in "$root"/packages/*/; do
             fa=${f##*-}; fa=${fa%%.pkg.tar*}              # arch field of <name>-<ver>-<rel>-<arch>.pkg.tar.zst
             dests=("$fa"); [ "$fa" = any ] && dests=("${arches[@]}")
             for d in "${dests[@]}"; do
-                [ -e "$repo_dir/$repo/os/$d/$(basename "$f")" ] || [ -e "$stage/$d/$(basename "$f")" ] || missing=1
+                published "$d" "$(basename "$f")" || [ -e "$stage/$d/$(basename "$f")" ] || missing=1
             done
         done
         if [ "$missing" = 0 ]; then echo "$name ($b): already published, skipped"; continue; fi

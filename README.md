@@ -36,7 +36,10 @@ The PKGBUILDs live in the upstream repositories, next to the code they package (
    environment; the upstream PKGBUILD is code from another repository).
 3. A second step, as another user, signs the new packages and the databases with the key kept in the GitHub secrets `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE`
    (`scripts/publish-repo.sh`) and keeps the newest 3 versions of each package.
-4. The whole tree becomes an nginx image (`ghcr.io/wentthefox/pacman-repo:sha-<7 hex>` and `latest`). The cluster that hosts it only serves files and never sees the key.
+4. New package files are uploaded to the `packages` release of this repository (`scripts/upload-packages.sh`). The rest of the tree becomes an nginx image
+   (`ghcr.io/wentthefox/pacman-repo:sha-<7 hex>` and `latest`) with a list of the package files and their checksums (`packages.sha256`).
+5. When the cluster rolls the image out, an init container (`image/sync-packages.sh`) downloads the listed files its volume lacks, and only then does the new pod
+   serve (`image/start.sh`). The cluster never sees the key.
 
 Each run starts from the tree inside the previous `latest` image, so older versions carry over, and a published package file is never rebuilt or replaced.
 
@@ -88,14 +91,16 @@ Needs Docker, a git checkout of this repository and a signing key (use a throwaw
 scripts/fetch-packages.sh                                   # writes packages/ from the upstream repositories
 mkdir repo
 docker run --rm -e GPG_PRIVATE_KEY -e GPG_PASSPHRASE -v "$PWD:/src:ro" -v "$PWD/repo:/out" archlinux:latest bash /src/scripts/container-build.sh
-docker build -t pacman-repo-test . && docker run --rm -p 8080:8080 pacman-repo-test
+docker build -t pacman-repo-test .
+# the package files are not in the image: put them where the volume goes
+docker run --rm -p 8080:8080 -v "$PWD/repo:/srv/packages:ro" pacman-repo-test
 ```
 
 ## Files
 
 - `sources.txt`: which upstream repositories are packaged.
 - `scripts/fetch-packages.sh`, `build-packages.sh` (phase 1, no key), `publish-repo.sh` (phase 2, signs), `container-build.sh` (runs both as different users).
-- `Dockerfile`, `nginx.conf`: the image. Contract with the cluster: uid 65532, port 8080, `/healthz`, tree in `/srv/repo`, databases never cached, package files immutable.
+- `Dockerfile`, `nginx.conf`, `image/`: the image. Contract with the cluster: uid 65532, port 8080, `/healthz`, a writable `/tmp`, the package volume at `/srv/packages`, databases never cached, package files immutable.
 - `site/`: files that belong to the site itself, not to the package tree (`GitHub.url` is listed in the root directory, and nginx redirects a browser that opens it to this repository).
 - `removed.txt`: packages to delete from the published repository.
 - `keys/wentthefox.asc`: the public signing key (also served as `/wentthefox.gpg`).

@@ -2,3 +2,6 @@
 !nginx.conf
 !repo
 !site
+!image
+# served from the volume, not from the image
+repo/**/*.pkg.tar.zst

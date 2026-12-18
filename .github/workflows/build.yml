@@ -1,7 +1,7 @@
 name: Build and publish
 
 # Builds the packages listed in sources.txt from the PKGBUILDs in their upstream repositories (scripts/fetch-packages.sh), signs them,
-# updates the signed repository databases and publishes the whole tree as an nginx image, ghcr.io/wentthefox/pacman-repo, which the cluster
+# updates the signed repository databases, uploads new package files to the `packages` release and publishes the rest as an nginx image, ghcr.io/wentthefox/pacman-repo, which the cluster
 # (WentTheFox/Rathalos, base/pacman-repo) picks up by its `sha-<7 hex>` tag.
 #
 # When it runs: every hour (a new upstream vX.Y.Z tag, or a packaging change that bumps pkgrel, is published without anybody touching this repository),
@@ -14,7 +14,7 @@ on:
     - cron: '17 * * * *'
   push:
     branches: [main]
-    paths: ['sources.txt', 'removed.txt', 'site/**', 'scripts/**', 'Dockerfile', 'nginx.conf', '.github/workflows/build.yml']
+    paths: ['sources.txt', 'removed.txt', 'site/**', 'scripts/**', 'image/**', '.dockerignore', 'Dockerfile', 'nginx.conf', '.github/workflows/build.yml']
   workflow_dispatch:
     inputs:
       first_run:
@@ -84,6 +84,9 @@ jobs:
 
   publish:
     needs: [check, trivy]
+    permissions:
+      contents: write   # the `packages` release
+      packages: write
     if: needs.check.outputs.new == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -115,7 +118,7 @@ jobs:
             echo "::error::$IMAGE:latest not found; if this is the very first publish, run the workflow by hand with first_run set"
             exit 1
           fi
-          find repo -name '*.pkg.tar.*' -not -name '*.sig' | sort | sha256sum > before.txt
+          cp repo/packages.sha256 before.sha256 2>/dev/null || : > before.sha256
 
       - name: Build and sign the packages
         env:
@@ -129,12 +132,19 @@ jobs:
       - id: changed
         name: Did a package file change?
         run: |
-          find repo -name '*.pkg.tar.*' -not -name '*.sig' | sort | sha256sum > after.txt
-          if cmp -s before.txt after.txt && [ "${{ github.event_name }}" = schedule ]; then
+          if cmp -s before.sha256 repo/packages.sha256 && [ "${{ github.event_name }}" = schedule ]; then
             echo "no new package file: nothing to publish"; echo "publish=false" >> "$GITHUB_OUTPUT"
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # before the push: an image must never list a file that cannot be downloaded
+      - name: Upload the new package files
+        if: steps.changed.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/upload-packages.sh before.sha256 repo
 
       - id: meta
         if: steps.changed.outputs.publish == 'true'
