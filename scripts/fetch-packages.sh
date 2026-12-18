@@ -5,7 +5,7 @@
 # The version is the newest vX.Y.Z tag of that repository. pkgver and pkgrel are set here, in the fetched copy only, whatever the PKGBUILD says:
 # pkgrel is 1 plus the number of commits since that tag that changed the packaging, so nobody bumps it by hand and a new release starts at 1.
 # A pkgver that does not match the tag is logged so the upstream file can be fixed.
-# Also writes packages/versions.txt (`<name> <pkgver>-<pkgrel>`, one per package) for the "is anything new" check.
+# Also writes packages/versions.txt (`<name> <pkgver>-<pkgrel> <arch>...`, one per package) for the "is anything new" check.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -51,5 +51,8 @@ while read -r name repo path ref; do
         prev=$state
     done
     sed -i "s/^pkgrel=.*/pkgrel=$rel/" "$pkgbuild"
-    echo "$name $ver-$rel" | tee -a "$out/versions.txt"
+    # read as text: the PKGBUILD is code from another repository and is only ever run by the build
+    archs=$(sed -n 's/^arch=(\([^)]*\)).*/\1/p' "$pkgbuild" | head -n1 | tr -d "'\"")
+    [ -n "$archs" ] || { echo "::error::$name: no one-line arch=() in the PKGBUILD" >&2; exit 1; }
+    echo "$name $ver-$rel $archs" | tee -a "$out/versions.txt"
 done < "$root/sources.txt"

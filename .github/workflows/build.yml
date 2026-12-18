@@ -53,7 +53,9 @@ jobs:
           # The same rule as scripts/build-packages.sh: a version counts as published when its package file is on the site
           # (older versions stay for a while, so a newer one in the database does not matter).
           for a in x86_64 aarch64; do
-            while read -r name version; do
+            while read -r name version archs; do
+              # not every package is built for every architecture
+              [[ " $archs " == *" any "* || " $archs " == *" $a "* ]] || continue
               if ! curl -fsI "$SITE/$a/$name-$version-$a.pkg.tar.zst" >/dev/null && ! curl -fsI "$SITE/$a/$name-$version-any.pkg.tar.zst" >/dev/null; then
                 echo "$a: $name-$version is not published"; new=true
               fi

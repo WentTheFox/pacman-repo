@@ -7,3 +7,4 @@ gravatar-sync               WentTheFox/GravatarSyncService        packaging/arch
 spectacle-http-upload       WentTheFox/SpectacleHttpUpload        packaging/arch
 krdp-display-switch         WentTheFox/KrdpDisplaySwitch          packaging/arch
 steam-ntfs-compatdata-fix   WentTheFox/steam-ntfs-compatdata-fix  packaging/arch
+splitsecpclive              splitsecpclive/desktop                  packaging/arch
