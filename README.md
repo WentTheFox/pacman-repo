@@ -29,7 +29,8 @@ Signing key: "WentTheFox pacman repository", ed25519, fingerprint
 The PKGBUILDs live in the upstream repositories, next to the code they package (`packaging/arch/`). This repository only lists them (`sources.txt`) and does the building, signing and hosting:
 
 1. **Within minutes of a release** (the upstream release workflow dispatches this one; secret `PACMAN_REPO_TOKEN` there), **every hour** as a safety net, on a push that changes the build, and by hand, `scripts/fetch-packages.sh` reads the newest `vX.Y.Z` tag of each upstream repository and fetches the PKGBUILD
-   directory from its default branch. If the PKGBUILD's `pkgver` is not that tag, the fetched copy gets `pkgver` = the tag and `pkgrel=1` (with a warning in the log).
+   directory from its default branch. If the PKGBUILD's `pkgver` is not that tag, the fetched copy gets `pkgver` = the tag (with a warning in the log).
+   `pkgrel` is always set here: 1 plus the number of commits since the tag that changed the packaging.
    If the published repository already has every `name-version-release`, the run stops there.
 2. Otherwise CI builds the missing packages in an `archlinux` container, **without the signing key** (`scripts/build-packages.sh`, as an unprivileged user in a clean
    environment; the upstream PKGBUILD is code from another repository).
@@ -58,7 +59,7 @@ Each run starts from the tree inside the previous `latest` image, so older versi
    (see FoxCloud's) and sets `options=('!strip' '!debug')`. A package built for the wrong architecture would still look fine to pacman.
 3. Add a line to `sources.txt` (name, upstream repository, directory) and push. The upstream needs a `vX.Y.Z` tag; with release-please that is the release PR.
 
-A new release upstream needs nothing here. A packaging-only change (a dependency, an installed file) is a `pkgrel` bump in the upstream PKGBUILD and is published by the next hourly run.
+A new release upstream needs nothing here. A packaging-only change (a dependency, an installed file) only needs a push upstream: it gets the next `pkgrel` and is published by the next hourly run. The `pkgrel` written in the upstream PKGBUILD is ignored.
 
 The very first publish of an empty repository needs a manual run of the workflow with `first_run` ticked. Afterwards a missing `latest` image is an error, so a registry hiccup can
 never publish a repository that lost its older packages.
