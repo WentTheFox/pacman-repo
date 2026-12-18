@@ -49,7 +49,7 @@ Each run starts from the tree inside the previous `latest` image, so older versi
 | `gravatar-sync` | [WentTheFox/GravatarSyncService](https://github.com/WentTheFox/GravatarSyncService) | `packaging/arch/PKGBUILD` (`arch=any`; systemd timer) |
 | `spectacle-http-upload` | [WentTheFox/SpectacleHttpUpload](https://github.com/WentTheFox/SpectacleHttpUpload) | `packaging/arch/PKGBUILD` (`arch=any`) |
 | `krdp-display-switch` | [WentTheFox/KrdpDisplaySwitch](https://github.com/WentTheFox/KrdpDisplaySwitch) | `packaging/arch/PKGBUILD` (`arch=any`; systemd user units) |
-| `splitsecpclive` | [splitsecpclive/desktop](https://github.com/splitsecpclive/desktop) | `packaging/arch/PKGBUILD` (builds from source; `x86_64` only) |
+| `splitsecpclive` | [splitsecpclive/desktop](https://github.com/splitsecpclive/desktop) | `packaging/arch/PKGBUILD` (builds from source) |
 | `steam-ntfs-compatdata-fix` | [WentTheFox/steam-ntfs-compatdata-fix](https://github.com/WentTheFox/steam-ntfs-compatdata-fix) | `packaging/arch/PKGBUILD` (`arch=any`) |
 
 ## Adding a package
