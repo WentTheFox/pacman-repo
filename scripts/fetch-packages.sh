@@ -5,6 +5,8 @@
 # The version is the newest vX.Y.Z tag of that repository. pkgver and pkgrel are set here, in the fetched copy only, whatever the PKGBUILD says:
 # pkgrel is 1 plus the number of commits since that tag that changed the packaging, so nobody bumps it by hand and a new release starts at 1.
 # A pkgver that does not match the tag is logged so the upstream file can be fixed.
+# A package made from release files lists them in `release-assets` next to its PKGBUILD; then the newest tag whose release has them all counts
+# (the files appear some time after the tag).
 # Also writes packages/versions.txt (`<name> <pkgver>-<pkgrel> <arch>...`, one per package) for the "is anything new" check.
 set -euo pipefail
 
@@ -23,17 +25,32 @@ packaging_state() { # <clone> <commit> <directory>
     fi
 }
 
+# whether the release of a tag has every file in the list
+has_assets() { # <repo> <tag> <list>
+    local asset
+    while read -r asset; do
+        [[ -z "$asset" || "$asset" == \#* ]] && continue
+        curl -fsSIL -o /dev/null "https://github.com/$1/releases/download/$2/${asset//@VER@/${2#v}}" 2>/dev/null || return 1
+    done < "$3"
+}
+
 while read -r name repo path ref; do
     [[ -z "${name:-}" || "$name" == \#* ]] && continue
     url=https://github.com/$repo.git
-    tag=$(git ls-remote --tags --refs "$url" 'v*' | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true)
-    [ -n "$tag" ] || { echo "::error::$name: no vX.Y.Z tag in $repo" >&2; exit 1; }
-    ver=${tag#v}
+    tags=$(git ls-remote --tags --refs "$url" 'v*' | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -rV || true)
+    [ -n "$tags" ] || { echo "::error::$name: no vX.Y.Z tag in $repo" >&2; exit 1; }
 
     git clone -q --filter=blob:none --sparse ${ref:+--branch "$ref"} "$url" "$tmp/$name"
     git -C "$tmp/$name" sparse-checkout set "$path"
     [ -f "$tmp/$name/$path/PKGBUILD" ] || { echo "::error::$name: $repo has no $path/PKGBUILD" >&2; exit 1; }
     cp -r "$tmp/$name/$path" "$out/$name"
+    tag=
+    for t in $tags; do
+        if [ ! -f "$out/$name/release-assets" ] || has_assets "$repo" "$t" "$out/$name/release-assets"; then tag=$t; break; fi
+        echo "$name: $t has no complete release yet"
+    done
+    [ -n "$tag" ] || { echo "::error::$name: no tag of $repo has the files in $path/release-assets" >&2; exit 1; }
+    ver=${tag#v}
     pkgbuild=$out/$name/PKGBUILD
 
     cur=$(sed -n 's/^pkgver=\([^ #]*\).*/\1/p' "$pkgbuild" | head -n1)

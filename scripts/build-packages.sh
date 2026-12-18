@@ -27,6 +27,8 @@ for a in "${arches[@]}"; do
     sed "s/^CARCH=.*/CARCH=\"$a\"/" /etc/makepkg.conf > "$work/makepkg-$a.conf"
     # no -debug packages: they are never published, and `makepkg --packagelist` lists one even when none gets built (a script), which would make a package look unpublished forever
     echo "OPTIONS+=(!debug)" >> "$work/makepkg-$a.conf"
+    # published once, downloaded many times
+    echo "COMPRESSZST=(zstd -c -T0 -19 -)" >> "$work/makepkg-$a.conf"
 done
 
 for pkgdir in "$root"/packages/*/; do

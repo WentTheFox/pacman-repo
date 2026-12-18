@@ -8,4 +8,5 @@ spectacle-http-upload       WentTheFox/SpectacleHttpUpload        packaging/arch
 krdp-display-switch         WentTheFox/KrdpDisplaySwitch          packaging/arch
 steam-ntfs-compatdata-fix   WentTheFox/steam-ntfs-compatdata-fix  packaging/arch
 splitsecpclive              splitsecpclive/desktop                  packaging/arch
+vrcx-headless               WentTheFox/VRCX-Headless                packaging/arch
 cargo-cleanup              WentTheFox/cargo-cleanup    packaging/arch

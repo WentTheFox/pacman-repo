@@ -53,6 +53,7 @@ Each run starts from the tree inside the previous `latest` image, so older versi
 | `spectacle-http-upload` | [WentTheFox/SpectacleHttpUpload](https://github.com/WentTheFox/SpectacleHttpUpload) | `packaging/arch/PKGBUILD` (`arch=any`) |
 | `krdp-display-switch` | [WentTheFox/KrdpDisplaySwitch](https://github.com/WentTheFox/KrdpDisplaySwitch) | `packaging/arch/PKGBUILD` (`arch=any`; systemd user units) |
 | `splitsecpclive` | [splitsecpclive/desktop](https://github.com/splitsecpclive/desktop) | `packaging/arch/PKGBUILD` (builds from source) |
+| `vrcx-headless` | [WentTheFox/VRCX-Headless](https://github.com/WentTheFox/VRCX-Headless) | `packaging/arch/PKGBUILD` (repackages the release AppImages; system .NET runtime) |
 | `steam-ntfs-compatdata-fix` | [WentTheFox/steam-ntfs-compatdata-fix](https://github.com/WentTheFox/steam-ntfs-compatdata-fix) | `packaging/arch/PKGBUILD` (`arch=any`) |
 | `cargo-cleanup` | [WentTheFox/cargo-cleanup](https://github.com/WentTheFox/cargo-cleanup) | `packaging/arch/PKGBUILD` (`arch=any`; systemd user timer) |
 
@@ -63,6 +64,8 @@ Each run starts from the tree inside the previous `latest` image, so older versi
 2. A PKGBUILD that compiles must follow the target architecture (`CARCH`): the aarch64 package is built on an x86_64 machine, so a Go PKGBUILD maps `CARCH` to `GOARCH`
    (see FoxCloud's) and sets `options=('!strip' '!debug')`. A package built for the wrong architecture would still look fine to pacman.
 3. Add a line to `sources.txt` (name, upstream repository, directory) and push. The upstream needs a `vX.Y.Z` tag; with release-please that is the release PR.
+
+A package made from release files instead of source also lists them in `packaging/arch/release-assets`, one per line with `@VER@` for the version: a tag counts once its release has them all.
 
 A new release upstream needs nothing here. A packaging-only change (a dependency, an installed file) only needs a push upstream: it gets the next `pkgrel` and is published by the next hourly run. The `pkgrel` written in the upstream PKGBUILD is ignored.
 
