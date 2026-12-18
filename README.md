@@ -54,6 +54,7 @@ Each run starts from the tree inside the previous `latest` image, so older versi
 | `krdp-display-switch` | [WentTheFox/KrdpDisplaySwitch](https://github.com/WentTheFox/KrdpDisplaySwitch) | `packaging/arch/PKGBUILD` (`arch=any`; systemd user units) |
 | `splitsecpclive` | [splitsecpclive/desktop](https://github.com/splitsecpclive/desktop) | `packaging/arch/PKGBUILD` (builds from source) |
 | `steam-ntfs-compatdata-fix` | [WentTheFox/steam-ntfs-compatdata-fix](https://github.com/WentTheFox/steam-ntfs-compatdata-fix) | `packaging/arch/PKGBUILD` (`arch=any`) |
+| `cargo-cleanup` | [WentTheFox/cargo-cleanup](https://github.com/WentTheFox/cargo-cleanup) | `packaging/arch/PKGBUILD` (`arch=any`; systemd user timer) |
 
 ## Adding a package
 
