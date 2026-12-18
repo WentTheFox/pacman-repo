@@ -61,6 +61,21 @@ Each run starts from the tree inside the previous `latest` image, so older versi
 
 A new release upstream needs nothing here. A packaging-only change (a dependency, an installed file) only needs a push upstream: it gets the next `pkgrel` and is published by the next hourly run. The `pkgrel` written in the upstream PKGBUILD is ignored.
 
+## Removing, merging or renaming a package
+
+Adding the old name to `removed.txt` only deletes its files here. Machines that have it installed keep it, and if it depends on an exact version
+of another package (as `foxcloud-plasmoid` did on `foxcloud=1.0.1`), their whole `pacman -Syu` fails with `breaks dependency`.
+
+When a package is merged into or renamed to another one, do this in the upstream PKGBUILD of the package that takes over, before or together with the `removed.txt` line:
+
+```bash
+replaces=('old-name')   # pacman -Syu offers to swap the old package out
+conflicts=('old-name')  # the two cannot both be installed
+```
+
+Add `provides=('old-name')` too if other packages may depend on the old name. Keep these lines in later releases: a machine can upgrade long after the change.
+A package that is dropped with no successor needs a note to its users to `pacman -R` it.
+
 The very first publish of an empty repository needs a manual run of the workflow with `first_run` ticked. Afterwards a missing `latest` image is an error, so a registry hiccup can
 never publish a repository that lost its older packages.
 

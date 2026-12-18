@@ -1,3 +1,5 @@
 # Packages that were published once and are not built any more: their files are deleted from the repository on the next run.
 # One name per line.
+# BEFORE adding a name that was merged into or renamed to another package: that package's upstream PKGBUILD needs replaces=() and
+# conflicts=() for the old name, or `pacman -Syu` fails on every machine that still has it (README, "Removing, merging or renaming").
 foxcloud-plasmoid   # merged back into foxcloud
