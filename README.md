@@ -34,15 +34,15 @@ Signing key: "WentTheFox pacman repository", ed25519, fingerprint
 
 The PKGBUILDs live in the upstream repositories, next to the code they package (`packaging/arch/`). This repository only lists them (`sources.txt`) and does the building, signing and hosting:
 
-1. **Within minutes of a release** (the upstream release workflow dispatches this one; secret `PACMAN_REPO_TOKEN` there), **every hour** as a safety net, on a push that changes the build, and by hand, `scripts/fetch-packages.sh` reads the newest `vX.Y.Z` tag of each upstream repository and fetches the PKGBUILD
+1. The workflow runs within minutes of an upstream release (the upstream release workflow dispatches it, using the `PACMAN_REPO_TOKEN` secret there), every hour as a fallback, on a push that changes the build, and by hand. `scripts/fetch-packages.sh` reads the newest `vX.Y.Z` tag of each upstream repository and fetches the PKGBUILD
    directory from its default branch. If the PKGBUILD's `pkgver` is not that tag, the fetched copy gets `pkgver` = the tag (with a warning in the log).
    `pkgrel` is always set here: 1 plus the number of commits since the tag that changed the packaging.
    If the published repository already has every `name-version-release`, the run stops there.
-2. Otherwise CI builds the missing packages in an `archlinux` container, **without the signing key** (`scripts/build-packages.sh`, as an unprivileged user in a clean
-   environment; the upstream PKGBUILD is code from another repository).
+2. Otherwise CI builds the missing packages in an `archlinux` container, **without the signing key** (`scripts/build-packages.sh`). It does this as an unprivileged user in a clean
+   environment, because the upstream PKGBUILD is code from another repository.
 3. A second step, as another user, signs the new packages and the databases with the key kept in the GitHub secrets `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE`
    (`scripts/publish-repo.sh`) and keeps the newest 3 versions of each package.
-4. New package files are uploaded to the `packages` release of this repository (`scripts/upload-packages.sh`). The rest of the tree becomes an nginx image
+4. `scripts/upload-packages.sh` uploads new package files to the `packages` release of this repository. The rest of the tree becomes an nginx image
    (`ghcr.io/wentthefox/pacman-repo:sha-<7 hex>` and `latest`) with a list of the package files and their checksums (`packages.sha256`).
 5. When the cluster rolls the image out, an init container (`image/sync-packages.sh`) downloads the listed files its volume lacks, and only then does the new pod
    serve (`image/start.sh`). The cluster never sees the key.
@@ -68,10 +68,10 @@ Each run starts from the tree inside the previous `latest` image, so older versi
 1. Put a `PKGBUILD` (and any `.install` file) in the upstream repository, in a directory such as `packaging/arch/`. It builds from the tagged source (`source=("$pkgname::git+$url.git#tag=v$pkgver")`).
    `arch=(x86_64 aarch64)` for a package that compiles, `arch=(any)` for scripts (built once, offered to both architectures). Only public software, with public sources.
 2. A PKGBUILD that compiles must follow the target architecture (`CARCH`): the aarch64 package is built on an x86_64 machine, so a Go PKGBUILD maps `CARCH` to `GOARCH`
-   (see FoxCloud's) and sets `options=('!strip' '!debug')`. A package built for the wrong architecture would still look fine to pacman.
+   (see FoxCloud's) and sets `options=('!strip' '!debug')`. pacman would accept a package built for the wrong architecture.
 3. Add a line to `sources.txt` (name, upstream repository, directory) and push. The upstream needs a `vX.Y.Z` tag; with release-please that is the release PR.
 
-A package made from release files instead of source also lists them in `packaging/arch/release-assets`, one per line with `@VER@` for the version: a tag counts once its release has them all.
+For a package made from release files instead of source, also list them in `packaging/arch/release-assets`, one per line with `@VER@` for the version. A tag counts once its release has all of them.
 
 A new release upstream needs nothing here. A packaging-only change (a dependency, an installed file) only needs a push upstream: it gets the next `pkgrel` and is published by the next hourly run. The `pkgrel` written in the upstream PKGBUILD is ignored.
 
@@ -90,8 +90,8 @@ conflicts=('old-name')  # the two cannot both be installed
 Add `provides=('old-name')` too if other packages may depend on the old name. Keep these lines in later releases: a machine can upgrade long after the change.
 A package that is dropped with no successor needs a note to its users to `pacman -R` it.
 
-The very first publish of an empty repository needs a manual run of the workflow with `first_run` ticked. Afterwards a missing `latest` image is an error, so a registry hiccup can
-never publish a repository that lost its older packages.
+The very first publish of an empty repository needs a manual run of the workflow with `first_run` ticked. Afterwards a missing `latest` image is an error, so a registry failure
+cannot publish a repository that lost its older packages.
 
 ## Building locally
 
