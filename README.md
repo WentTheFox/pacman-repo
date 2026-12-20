@@ -3,6 +3,12 @@
 The Arch Linux package repository `wentthefox`, served at <https://pacman.went.tf/wentthefox/os/$arch/> for `x86_64` and `aarch64`.
 Only public software by WentTheFox is published here.
 
+## AI coding assistance disclosure
+
+Most, if not all of the code I write these days uses some form of AI coding assistance. This includes the apps and tools offered by this repository. They are built by and primarily for me, any may offer little to no use for anyone else. This repo serves as a convenient way to install them and keep them updated for myself on my own machines.
+
+If you have any moral objections to AI coding tool usage or do not wish to put your trust into someone else's software that made use of such assistance, now is the best time to turn back. As with any un-trusted code you run on your Arch-based machine, the choice is always in your hands.
+
 ## Use it
 
 Add the repository to `/etc/pacman.conf`:
